@@ -9,6 +9,9 @@ os.environ.update(
     DEV_SIGN_IN="true",
     GOOGLE_CLIENT_ID="test-client",
     GOOGLE_CLIENT_SECRET="test-secret",
+    LIVEKIT_URL="wss://test.livekit.cloud",
+    LIVEKIT_API_KEY="test-key",
+    LIVEKIT_API_SECRET="test-secret-test-secret-test-secret",
 )
 
 import asyncpg

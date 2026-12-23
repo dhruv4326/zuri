@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LANGUAGES, voiceName, type Agent, type AgentInput, type Language, type Voice } from './agents'
 import { api } from './api'
+import CallPanel from './CallPanel'
 import { Link, navigate, useUnsaved } from './router'
 
 const EMPTY: AgentInput = { name: '', language: 'en', voice: 'priya', greeting: LANGUAGES.en.greeting, instructions: '' }
@@ -68,10 +69,13 @@ export default function AgentEditor({ id }: { id?: string }) {
     event.preventDefault()
     void run(async () => {
       const result = await api<Agent>(id ? `/agents/${id}` : '/agents', id ? 'PUT' : 'POST', agent)
+      if (!id) {
+        navigate(`/agents/${result.id}`, true) // ready to be called
+        return
+      }
       setAgent(result)
       setSaved(result)
-      if (id) setStatus('Saved')
-      else leave()
+      setStatus('Saved')
     })
   }
 
@@ -79,7 +83,7 @@ export default function AgentEditor({ id }: { id?: string }) {
     run(async () => {
       confirmDelete.current?.close()
       await api(`/agents/${id}`, 'DELETE')
-      leave()
+      navigate('/', true)
     })
 
   if (!saved)
@@ -146,10 +150,7 @@ export default function AgentEditor({ id }: { id?: string }) {
         </div>
       </form>
 
-      <aside className="call" aria-label="How a call starts">
-        <p className="agent" lang={agent.language}>{agent.greeting || '…'}</p>
-        <p className="speaker">{agent.name.trim() || 'Your agent'}, in {voiceName(agent.voice)}’s voice</p>
-      </aside>
+      <CallPanel id={id} agent={agent} changed={changed} />
 
       <dialog ref={confirmDelete} aria-labelledby="delete-title">
         <h2 id="delete-title">Delete {saved.name}?</h2>
@@ -161,9 +162,4 @@ export default function AgentEditor({ id }: { id?: string }) {
       </dialog>
     </main>
   )
-}
-
-/** Back to the list after the work is stored, so there is nothing left to warn about. */
-function leave() {
-  navigate('/', true)
 }
