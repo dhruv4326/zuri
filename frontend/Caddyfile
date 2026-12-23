@@ -15,6 +15,9 @@
 	}
 
 	handle /api/* {
+		request_body {
+			max_size 256KB
+		}
 		reverse_proxy api:8020
 	}
 	handle {
