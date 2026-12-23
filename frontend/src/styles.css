@@ -1,0 +1,65 @@
+:root {
+  --marigold: #ffb81c;
+  --plum: #3a0f3d;
+  --plum-soft: #6d4a70;
+  --petal: #f7e9f3;
+  --red: #b3261e;
+  font: 400 18px/1.5 'Anek Latin Variable', system-ui, sans-serif;
+  color: var(--plum);
+  background: #fff;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, p, figure { margin: 0; }
+img { display: block; }
+h1 { font-size: 2.6rem; font-weight: 700; line-height: 1.05; text-wrap: balance; }
+:focus-visible { outline: 3px solid var(--plum); outline-offset: 3px; }
+
+.logo { display: inline-flex; align-items: center; gap: 10px; font-size: 1.6rem; font-weight: 700; line-height: 1; }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 22px 4px;
+  border: 2px solid var(--plum); border-radius: 6px; background: var(--plum); color: #fff;
+  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.button:hover { background: #57205b; }
+.button.plain { background: none; color: var(--plum); }
+.button.plain:hover { background: var(--petal); }
+.error { color: var(--red); font-weight: 600; }
+
+/* Sign-in: a call set as type. Letter width and weight change from line to line, the way a voice does. */
+.signin { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr); min-height: 100svh; }
+.call {
+  container-type: inline-size; display: flex; flex-direction: column; justify-content: center; gap: 0.32em;
+  padding: 40px clamp(24px, 4vw, 72px); background: var(--marigold); line-height: 0.98;
+}
+.call p { font-size: 9.6cqi; text-wrap: balance; }
+.call .agent { font-weight: 750; font-stretch: 100%; }
+.call .caller { padding-left: 1.1em; font-weight: 300; font-stretch: 78%; }
+.enter { display: flex; flex-direction: column; padding: 40px clamp(24px, 4vw, 64px); }
+.enter > div { display: flex; flex-direction: column; gap: 20px; max-width: 26rem; margin: auto 0; }
+
+.top { display: flex; align-items: center; gap: 20px; padding: 16px clamp(20px, 4vw, 56px); background: var(--marigold); }
+.workspace { font-weight: 600; overflow-wrap: anywhere; }
+.person { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: auto; }
+.person span { overflow: hidden; text-overflow: ellipsis; }
+.person img { border-radius: 50%; }
+.top .button.plain:hover { background: #ffc94f; }
+.page { padding: 48px clamp(20px, 4vw, 56px); }
+.empty { display: grid; gap: 18px; max-width: 34rem; margin-top: 32px; color: var(--plum-soft); }
+.bubble {
+  position: relative; justify-self: start; padding: 20px 26px 17px; border-radius: 6px 6px 6px 0;
+  background: var(--petal); color: var(--plum); font-size: 1.5rem; font-weight: 600; line-height: 1.2;
+}
+.notice { display: grid; place-content: center; justify-items: center; gap: 20px; min-height: 100svh; padding: 24px; text-align: center; }
+
+@media (max-width: 820px) {
+  .signin { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .enter { grid-row: 1; gap: 28px; padding-block: 24px 36px; }
+  .call { justify-content: flex-start; padding-block: 32px; }
+  h1 { font-size: 2.2rem; }
+  .top { flex-wrap: wrap; gap: 10px 16px; }
+  .person { display: none; }
+  .top .button { margin-left: auto; }
+  .workspace { order: 1; width: 100%; }
+}

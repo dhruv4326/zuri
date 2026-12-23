@@ -1,0 +1,68 @@
+# Zuri on the server: docker compose up -d --build --wait
+# The server's main Caddy reaches it as "zuri" on the shared "edge" network. No ports are opened.
+name: zuri
+
+x-database: &database
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+  SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+  PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in .env}
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: zuri_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD in .env}
+      POSTGRES_DB: zuri
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "zuri_owner", "-d", "zuri"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    # Updates the tables, then exits. Only this container knows the owner password.
+    build: ./backend
+    command: ["python", "-m", "app.migrate"]
+    environment:
+      <<: *database
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: ./backend
+    environment:
+      <<: *database
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8020/api/health', timeout=3)"]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    networks:
+      default:
+      edge: { aliases: [zuri] }
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 5s
+      retries: 6
+    restart: unless-stopped
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  db:
