@@ -78,3 +78,12 @@ def google(monkeypatch):
         monkeypatch.setattr("app.auth.oauth.google.authorize_access_token", authorize_access_token)
 
     return answer
+
+
+@pytest.fixture
+def sign_in(client, google):
+    async def as_person(name: str):
+        google({"sub": f"g-{name}", "email": f"{name}@example.com", "name": name})
+        await client.get("/api/auth/google/callback")
+
+    return as_person

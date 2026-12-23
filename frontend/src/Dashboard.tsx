@@ -1,13 +1,19 @@
 import { useState } from 'react'
+import AgentEditor from './AgentEditor'
+import AgentList from './AgentList'
 import { api } from './api'
 import Logo from './Logo'
+import { Link, navigate, usePath } from './router'
 
 export type Me = { name: string; email: string; picture_url: string | null; organization: string }
 
 export default function Dashboard({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const [error, setError] = useState('')
+  const path = usePath()
+  const agent = path.match(/^\/agents\/(new|[0-9a-f-]{36})$/)?.[1]
 
   async function signOut() {
+    if (!navigate('/')) return
     try {
       await api('/auth/sign-out', 'POST')
       onSignedOut()
@@ -19,7 +25,7 @@ export default function Dashboard({ me, onSignedOut }: { me: Me; onSignedOut: ()
   return (
     <>
       <header className="top">
-        <Logo />
+        <Link className="home" href="/" aria-label="Zuri, all agents"><Logo /></Link>
         <span className="workspace">{me.organization}</span>
         <span className="person">
           {me.picture_url && <img src={me.picture_url} alt="" width="32" height="32" referrerPolicy="no-referrer" />}
@@ -27,14 +33,8 @@ export default function Dashboard({ me, onSignedOut }: { me: Me; onSignedOut: ()
         </span>
         <button className="button plain" onClick={signOut}>Sign out</button>
       </header>
-      <main className="page">
-        {error && <p className="error" role="alert">{error}</p>}
-        <h1>Agents</h1>
-        <div className="empty">
-          <p className="bubble">Hello. You haven’t made an agent yet.</p>
-          <p>Your agents will be listed here. Creating them is the next part of Zuri being built.</p>
-        </div>
-      </main>
+      {error && <p className="error banner" role="alert">{error}</p>}
+      {agent ? <AgentEditor key={agent} id={agent === 'new' ? undefined : agent} /> : <AgentList />}
     </>
   )
 }

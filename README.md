@@ -2,7 +2,7 @@
 
 Build a voice agent without code, talk to it in the browser, and add it to a website.
 
-**Status:** in development. Sign-in and customer separation work today; creating agents is next.
+**Status:** in development. You can sign in, and create and edit agents. Talking to them is next.
 
 ## How it is built
 
