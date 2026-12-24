@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
@@ -22,6 +23,20 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     dev_sign_in: bool = False
 
+    livekit_url: str = ""
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
+    # Only the voice agent uses these
+    speech_provider: Literal["smallest", "sarvam"] = "smallest"
+    smallest_api_key: str = ""
+    sarvam_api_key: str = ""
+    anthropic_api_key: str = ""
+    model: str = "claude-haiku-5-5"
+
+    max_call_seconds: int = 300
+    max_calls_per_day: int = 20  # for each customer
+    max_calls_per_day_total: int = 60  # for all of Zuri
+
     @model_validator(mode="after")
     def check(self):
         self.public_url = self.public_url.rstrip("/")
@@ -32,6 +47,11 @@ class Settings(BaseSettings):
     @property
     def secure(self) -> bool:
         return self.public_url.startswith("https://")
+
+    @property
+    def worker_name(self) -> str:
+        # The laptop and the server share a LiveKit project. Different names keep their calls apart.
+        return "zuri" if self.secure else "zuri-dev"
 
     def database_url(self, role: str) -> URL:
         password = {"zuri_owner": self.db_owner_password, "zuri_app": self.db_app_password}[role]

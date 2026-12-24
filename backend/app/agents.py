@@ -9,22 +9,11 @@ from sqlalchemy import text
 
 from .auth import CurrentSession
 from .db import tenant
+from .voices import VOICES
 
 router = APIRouter(prefix="/api/agents")
 
 MAX_AGENTS = 20
-
-# Sarvam bulbul:v3 speakers. Each one speaks both English and Hindi.
-VOICES = {
-    "priya": "female",
-    "ishita": "female",
-    "ritu": "female",
-    "kavya": "female",
-    "shubh": "male",
-    "aditya": "male",
-    "rahul": "male",
-    "kabir": "male",
-}
 
 
 def _known_voice(voice: str) -> str:
@@ -69,7 +58,7 @@ def _found(row) -> dict:
 
 @router.get("/voices")
 async def voices(_: CurrentSession):
-    return [{"id": voice, "gender": gender} for voice, gender in VOICES.items()]
+    return [{"id": name, "gender": voice.gender} for name, voice in VOICES.items()]
 
 
 @router.get("", response_model=list[Agent])

@@ -20,7 +20,7 @@ main() {
 
   if ! docker compose up -d --build --quiet-pull --wait --wait-timeout 180; then
     docker compose ps -a
-    docker compose logs --tail 30 migrate api
+    docker compose logs --tail 30 migrate api agent
     exit 1
   fi
   echo "Zuri is healthy at $(git rev-parse --short HEAD)"
