@@ -2,8 +2,8 @@
 
 Build a voice agent without code, talk to it in the browser, and add it to a website.
 
-**Status:** in development. You can sign in, create agents, call them, and put them on a website. Answers from documents
-are next.
+**Status:** in development. You can sign in, create agents, teach them from PDFs and questions with answers, call them,
+and put them on a website. A history of calls is next.
 
 ## How it is built
 
@@ -26,6 +26,17 @@ The browser asks the API for a call. Postgres checks the daily limits and record
 at once cannot pass a limit. The API returns a signed pass for one LiveKit room, and the voice agent answers each pass
 only once. Every call runs in its own process and ends after five minutes. Audio and transcripts are not kept.
 
+### Knowledge
+
+PDFs and questions with answers are cut into short passages, and each is stored with a vector that stands for its meaning
+(pgvector). During a call, the caller's words are turned into a vector too, and the eight closest passages go to the
+language model with that one question. A question in Hindi finds an answer written in English.
+
+- The search model runs on our own processor (`backend/app/embeddings.py`), so it is free and customers' documents are
+  not sent anywhere to be indexed. Only the passages found for a question reach the language model.
+- A PDF is read by a separate program with a time limit and none of our keys, so a harmful file cannot stop the website.
+- Scanned PDFs have no text to read. The page says so.
+
 ### The button on a website
 
 `frontend/public/widget.js` is the one line customers add to their site. It draws the button and opens the call window
@@ -46,7 +57,8 @@ Needs Docker, Python 3.11 or later, and Node 22 or later.
 1. Copy `.env.example` to `.env` and fill in the passwords and secret. Set `DEV_SIGN_IN=true` to skip Google.
 2. Database: `docker compose --env-file .env -f docker-compose.dev.yml up -d`
 3. Backend, in `backend/`: create a virtual environment, `pip install -r requirements-dev.txt`,
-   `python -m app.migrate`, then `python -m uvicorn app.main:app --port 8020`
+   `python -m app.embeddings` (downloads the search model once, 135 MB), `python -m app.migrate`, then
+   `python -m uvicorn app.main:app --port 8020`
 4. Voice agent, in `backend/`: add the LiveKit, speech and Claude keys to `.env`, then `python -m app.worker dev`
 5. Site, in `frontend/`: `npm install`, then `npm run dev`, and open http://localhost:5174
 

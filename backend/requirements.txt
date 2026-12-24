@@ -14,3 +14,7 @@ livekit-plugins-noise-cancellation==0.3.3
 livekit-plugins-sarvam==1.9.2
 livekit-plugins-silero==1.9.2
 livekit-plugins-smallestai==1.9.2
+numpy==2.4.6
+onnxruntime==1.32.0
+pypdfium2==5.16.0
+tokenizers==1.0.1

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LANGUAGES, voiceName, type Agent, type AgentInput, type Language, type Voice } from './agents'
 import { api } from './api'
 import CallPanel from './CallPanel'
+import KnowledgeTab from './KnowledgeTab'
 import { Link, navigate, useUnsaved } from './router'
 import { WebsitePreview, WebsiteSettings } from './WebsiteTab'
 
@@ -17,7 +18,7 @@ const EMPTY: AgentInput = {
   button_color: '#0c5f4c',
 }
 const FIELDS = Object.keys(EMPTY) as (keyof AgentInput)[]
-const TABS = { setup: 'Setup', website: 'Website' }
+const TABS = { setup: 'Setup', knowledge: 'Knowledge', website: 'Website' }
 type Tab = keyof typeof TABS
 
 const EXAMPLE = `You answer calls for Rosewood Bakery in Pune.
@@ -40,7 +41,8 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
   const confirmDelete = useRef<HTMLDialogElement>(null)
 
   const changed = !!saved && FIELDS.some((key) => String(agent[key]) !== String(saved[key]))
-  useUnsaved(changed)
+  const [drafting, setDrafting] = useState(false)
+  useUnsaved(changed || drafting)
 
   useEffect(() => {
     const failed = (e: Error) => setError(e.message)
@@ -124,7 +126,9 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
         <h1>{id ? saved.name : 'New agent'}</h1>
         <span className="soft" role="status">{status}</span>
         {!!saved.websites.length && <span className="live soft">On {saved.websites[0]}</span>}
-        <button className="btn" form="agent" disabled={busy || (!!id && !changed)}>{id ? 'Save changes' : 'Create agent'}</button>
+        {(tab !== 'knowledge' || changed) && (
+          <button className="btn" form="agent" disabled={busy || (!!id && !changed)}>{id ? 'Save changes' : 'Create agent'}</button>
+        )}
       </div>
       {id && (
         <nav className="tabs" aria-label="Agent settings">
@@ -136,7 +140,7 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="columns">
-        <form id="agent" onSubmit={save}>
+        <form id="agent" onSubmit={save} hidden={tab === 'knowledge'}>
           <fieldset disabled={busy}>
             {tab === 'website' && id ? (
               <WebsiteSettings id={id} agent={agent} set={set} />
@@ -179,14 +183,15 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
             )}
           </fieldset>
         </form>
+        {id && <div hidden={tab !== 'knowledge'}><KnowledgeTab id={id} onDraft={setDrafting} /></div>}
         {tab === 'website' && <WebsitePreview agent={agent} />}
         {/* Stays in place behind the Website tab, so opening it does not cut off a test call. */}
-        <div hidden={tab !== 'setup'}><CallPanel id={id} agent={agent} changed={changed} onCall={onCall} /></div>
+        <div className="beside" hidden={tab === 'website'}><CallPanel id={id} agent={agent} changed={changed} onCall={onCall} /></div>
       </div>
 
       <dialog ref={confirmDelete} aria-labelledby="delete-title">
         <h2 id="delete-title">Delete {saved.name}?</h2>
-        <p>Its greeting and instructions will be gone for good{saved.websites.length ? ', and its button will stop working on your website' : ''}.</p>
+        <p>Its instructions and knowledge will be gone for good{saved.websites.length ? ', and its button will stop working on your website' : ''}.</p>
         <div>
           <button className="btn quiet" autoFocus onClick={() => confirmDelete.current?.close()}>Keep it</button>
           <button className="btn end" onClick={remove}>Delete agent</button>

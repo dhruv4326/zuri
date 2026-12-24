@@ -140,7 +140,7 @@ progress::-moz-progress-bar { background: var(--pine); }
 .tabs button[aria-current] { border-color: var(--pine); color: var(--ink); }
 .tabs + .error { margin-top: 20px; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) 392px; align-items: start; gap: 48px; margin-top: 32px; }
-.columns > div { position: sticky; top: 32px; }
+.beside { position: sticky; top: 32px; }
 fieldset { display: grid; gap: 24px; min-width: 0; max-width: 660px; margin: 0; padding: 0; border: 0; }
 label, .field { display: grid; align-content: start; gap: 6px; min-width: 0; }
 small { color: var(--soft); font-size: 13.5px; }
@@ -156,6 +156,14 @@ textarea { padding: 8px 12px; line-height: 1.6; resize: vertical; }
 .sites button { padding: 6px 10px; border: 0; background: none; color: var(--soft); }
 .sites button:hover { color: var(--red); }
 .add { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.knowledge { display: grid; gap: 24px; max-width: 660px; }
+.sources { border-block: 1px solid var(--line); }
+.sources li { display: flex; align-items: center; gap: 8px; padding: 14px 0; }
+.sources li + li { border-top: 1px solid var(--line); }
+.sources li > div { flex: 1; min-width: 0; padding-right: 8px; overflow-wrap: anywhere; }
+.sources b { font-weight: 600; }
+.sources small { display: block; }
+.draft { display: grid; flex: 1; gap: 16px; padding: 20px; border-radius: 10px; background: var(--wash); }
 .swatches { display: flex; gap: 12px; padding: 4px; }
 .swatches button { width: 36px; height: 36px; border: 0; border-radius: 50%; }
 .swatches [aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 3px; }
@@ -205,7 +213,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24
   .hero { display: block; }
   .hero > div { max-width: 440px; margin-top: 28px; }
   .columns { grid-template-columns: minmax(0, 1fr); }
-  .columns > div, .preview { position: relative; top: 0; }
+  .beside, .preview { position: relative; top: 0; }
   .panel { height: 520px; }
 }
 @media (max-width: 760px) {
@@ -228,6 +236,9 @@ dialog div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24
   .usage progress { display: none; }
   .person { padding: 0; border: 0; }
   .pair { grid-template-columns: minmax(0, 1fr); }
+  .sources li:not(:has(.draft)) { flex-wrap: wrap; }
+  .sources li > div { flex-basis: 100%; padding: 0; }
+  .knowledge > .add { flex-wrap: wrap; }
   .agents thead, .agents .says { display: none; }
   .agents tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px 0; border-top: 1px solid var(--line); }
   .agents td, .agents tbody tr:last-child td { padding: 0 !important; border: 0; }

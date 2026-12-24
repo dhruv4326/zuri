@@ -7,13 +7,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = void>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
+export const api = <T = void>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown) =>
+  send<T>(path, {
+    method,
+    ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  })
+
+export const upload = <T>(path: string, file: File) => send<T>(path, { method: 'POST', body: file })
+
+async function send<T>(path: string, request: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api${path}`, {
-      method,
-      ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-    })
+    response = await fetch(`/api${path}`, request)
   } catch {
     throw new ApiError(0, 'Could not reach Zuri. Check your connection and try again.')
   }
