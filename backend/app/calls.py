@@ -4,13 +4,21 @@ import json
 from datetime import timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from livekit import api
 from sqlalchemy import text
 
 from .auth import CurrentSession
 from .config import settings
 from .db import tenant
+
+
+def _calls_ready() -> None:
+    if not (settings.livekit_url and settings.livekit_api_key and settings.livekit_api_secret):
+        raise HTTPException(503, "Calls are not set up yet.")
+
+
+CallsReady = Depends(_calls_ready)
 
 router = APIRouter(prefix="/api/agents")
 
@@ -21,26 +29,9 @@ PROBLEMS = {
 }
 
 
-@router.post("/{agent_id}/call")
-async def start_call(agent_id: UUID, session: CurrentSession):
-    if not (settings.livekit_url and settings.livekit_api_key and settings.livekit_api_secret):
-        raise HTTPException(503, "Calls are not set up yet.")
-    async with tenant(session.organization_id) as connection:
-        call = (
-            await connection.execute(
-                text("SELECT * FROM start_call(:agent, :customer, :platform)"),
-                {
-                    "agent": agent_id,
-                    "customer": settings.max_calls_per_day,
-                    "platform": settings.max_calls_per_day_total,
-                },
-            )
-        ).one()
-    if call.problem:
-        raise HTTPException(*PROBLEMS[call.problem])
-
+def call_pass(call_id: UUID, organization_id: UUID) -> dict:
     # LiveKit passes this to the voice agent. The browser cannot change it, because the token is signed.
-    job = json.dumps({"call": str(call.call_id), "organization": str(session.organization_id)})
+    job = json.dumps({"call": str(call_id), "organization": str(organization_id)})
     token = (
         api.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
         .with_identity("caller")
@@ -48,7 +39,7 @@ async def start_call(agent_id: UUID, session: CurrentSession):
         .with_grants(
             api.VideoGrants(
                 room_join=True,
-                room=f"call-{call.call_id}",
+                room=f"call-{call_id}",
                 can_publish_sources=["microphone"],
                 can_publish_data=False,
             )
@@ -64,3 +55,21 @@ async def start_call(agent_id: UUID, session: CurrentSession):
         .to_jwt()
     )
     return {"url": settings.livekit_url, "token": token, "max_seconds": settings.max_call_seconds}
+
+
+@router.post("/{agent_id}/call", dependencies=[CallsReady])
+async def start_call(agent_id: UUID, session: CurrentSession):
+    async with tenant(session.organization_id) as connection:
+        call = (
+            await connection.execute(
+                text("SELECT * FROM start_call(:agent, :customer, :platform)"),
+                {
+                    "agent": agent_id,
+                    "customer": settings.max_calls_per_day,
+                    "platform": settings.max_calls_per_day_total,
+                },
+            )
+        ).one()
+    if call.problem:
+        raise HTTPException(*PROBLEMS[call.problem])
+    return call_pass(call.call_id, session.organization_id)

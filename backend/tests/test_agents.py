@@ -22,11 +22,11 @@ async def test_create_change_and_delete(client, sign_in):
     created = await client.post("/api/agents", json={**BAKERY, "name": "  Bakery  "})
     assert created.status_code == 201
     agent = created.json()
-    assert agent == {**BAKERY, "id": agent["id"]}
+    assert BAKERY.items() <= agent.items() and agent["websites"] == []
 
     changed = {**BAKERY, "name": "बेकरी", "language": "hi", "greeting": "नमस्ते!"}
     assert (await client.put(f"/api/agents/{agent['id']}", json=changed)).status_code == 200
-    assert (await client.get(f"/api/agents/{agent['id']}")).json() == {**changed, "id": agent["id"]}
+    assert (await client.get(f"/api/agents/{agent['id']}")).json() == {**agent, **changed}
     assert [a["name"] for a in (await client.get("/api/agents")).json()] == ["बेकरी"]
 
     assert (await client.delete(f"/api/agents/{agent['id']}")).status_code == 204

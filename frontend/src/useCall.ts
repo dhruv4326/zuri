@@ -1,21 +1,38 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Room } from 'livekit-client'
-import { api } from './api'
+import type { LocalAudioTrack, RemoteAudioTrack, Room } from 'livekit-client'
+import type { Language } from './agents'
+import { api, ApiError } from './api'
+import type { Moment } from './CallLine'
+import { WORDS } from './words'
 
 export type CallState = 'idle' | 'connecting' | 'initializing' | 'listening' | 'thinking' | 'speaking'
 export type Turn = { id: string; who: 'agent' | 'caller'; text: string }
 
-const AGENT_WAIT_MS = 20_000
+export type Call = ReturnType<typeof useCall>
 
-function reason(e: unknown): string {
-  const name = e instanceof Error ? e.name : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError')
-    return 'Your microphone is blocked. Allow it from the icon in the address bar, then call again.'
-  if (name === 'NotFoundError') return 'No microphone was found. Connect one, then call again.'
-  return e instanceof Error ? e.message : 'The call could not start. Try again.'
+const AGENT_WAIT_MS = 20_000
+const MOMENT_MS = 300 // one bar of the call line
+
+/** How loud it is right now, from 0 (silence) to 1 (loud speech). The curve keeps quiet speech visible. */
+function loudness(analyser: AnalyserNode): number {
+  const samples = new Float32Array(analyser.fftSize)
+  analyser.getFloatTimeDomainData(samples)
+  const power = samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length
+  const level = Math.min(1, Math.sqrt(power) * 2.5) ** 0.6
+  return level < 0.08 ? 0 : level
 }
 
-export function useCall(agentId: string | undefined) {
+type Options = {
+  /** Sent when the call starts. */
+  body?: unknown
+  /** The language of the messages. */
+  ui?: Language
+  onStart?: () => void
+}
+
+/** A call to one agent. `path` is the address that gives out the pass for it. */
+export function useCall(path: string, { body, ui = 'en', onStart }: Options = {}) {
+  const words = WORDS[ui]
   const [state, setState] = useState<CallState>('idle')
   const [turns, setTurns] = useState<Turn[]>([])
   const [muted, setMuted] = useState(false)
@@ -23,7 +40,15 @@ export function useCall(agentId: string | undefined) {
   const [error, setError] = useState('')
   const attempt = useRef(0) // events from an earlier call are ignored
   const room = useRef<Room>(undefined)
+  const sound = useRef<Moment[]>([])
   const inCall = state !== 'idle'
+
+  function reason(e: unknown): string {
+    const name = e instanceof Error ? e.name : ''
+    if (name === 'NotAllowedError' || name === 'SecurityError') return words.blocked
+    if (name === 'NotFoundError') return words.noMicrophone
+    return e instanceof ApiError ? e.message : words.failed
+  }
 
   useEffect(() => {
     if (!inCall) return
@@ -55,6 +80,7 @@ export function useCall(agentId: string | undefined) {
     setSeconds(0)
     setMuted(false)
     setError('')
+    sound.current = []
 
     let microphone: MediaStreamTrack | undefined
     let joined: Room | undefined
@@ -66,20 +92,42 @@ export function useCall(agentId: string | undefined) {
       microphone = stream.getAudioTracks()[0]
       if (!current()) return microphone.stop()
 
-      const { Room, RoomEvent, Track } = await import('livekit-client')
-      const { url, token } = await api<{ url: string; token: string }>(`/agents/${agentId}/call`, 'POST')
+      const { Room, RoomEvent, Track, createAudioAnalyser } = await import('livekit-client')
+      const { url, token } = await api<{ url: string; token: string }>(path, 'POST', body)
+      onStart?.()
       if (!current()) return microphone.stop()
+
+      // How loud each side is, for the call line. Each moment is the average of its readings.
+      const meters = new Map<'agent' | 'caller', ReturnType<typeof createAudioAnalyser>>()
+      const listen = (who: 'agent' | 'caller', track: LocalAudioTrack | RemoteAudioTrack) =>
+        meters.set(who, createAudioAnalyser(track))
+      let moment = 0
+      let readings = 0
+      const measuring = setInterval(() => {
+        if (!current()) return clearInterval(measuring)
+        const now = Math.floor(performance.now() / MOMENT_MS)
+        if (now !== moment) {
+          moment = now
+          readings = 0
+          sound.current = [...sound.current.slice(-399), { agent: 0, caller: 0 }]
+        }
+        const latest = sound.current.at(-1)!
+        readings++
+        for (const [who, meter] of meters) latest[who] += (loudness(meter.analyser) - latest[who]) / readings
+      }, 50)
 
       joined = new Room()
       room.current = joined
-      const wait = setTimeout(() => current() && end('The agent did not answer. Try again in a minute.'), AGENT_WAIT_MS)
+      const wait = setTimeout(() => current() && end(words.noAnswer), AGENT_WAIT_MS)
       joined
         .on(RoomEvent.TrackSubscribed, (track) => {
-          if (track.kind === Track.Kind.Audio) document.body.append(track.attach())
+          if (track.kind !== Track.Kind.Audio) return
+          document.body.append(track.attach())
+          listen('agent', track as RemoteAudioTrack)
         })
         .on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((element) => element.remove()))
         .on(RoomEvent.ParticipantAttributesChanged, (changed) => {
-          if (changed['zuri.problem']) end('The speech service is not working right now, so the call ended. Try again later.')
+          if (changed['zuri.problem']) end(words.speechDown)
           const next = changed['lk.agent.state']
           if (!next || !current()) return
           clearTimeout(wait)
@@ -87,6 +135,7 @@ export function useCall(agentId: string | undefined) {
         })
         .on(RoomEvent.Disconnected, () => {
           clearTimeout(wait)
+          meters.forEach((meter) => void meter.cleanup())
           microphone?.stop()
           if (current()) end()
         })
@@ -109,7 +158,8 @@ export function useCall(agentId: string | undefined) {
 
       await joined.connect(url, token)
       await joined.startAudio()
-      await joined.localParticipant.publishTrack(microphone, { source: Track.Source.Microphone })
+      const sent = await joined.localParticipant.publishTrack(microphone, { source: Track.Source.Microphone })
+      if (sent.audioTrack) listen('caller', sent.audioTrack)
     } catch (e) {
       microphone?.stop()
       void joined?.disconnect()
@@ -122,5 +172,5 @@ export function useCall(agentId: string | undefined) {
     setMuted(!muted)
   }
 
-  return { state, inCall, turns, muted, seconds, error, start, end: () => end(), toggleMute }
+  return { state, inCall, turns, muted, seconds, error, sound, start, end: () => end(), toggleMute }
 }
