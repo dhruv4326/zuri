@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError } from './api'
 import Dashboard, { type Me } from './Dashboard'
-import SignIn from './SignIn'
+import Home from './Home'
 
 export default function App() {
   const [me, setMe] = useState<Me | null>() // undefined while loading, null when signed out
@@ -22,9 +22,9 @@ export default function App() {
     return (
       <main className="notice">
         <p role="alert">{error}</p>
-        <button className="button" onClick={load}>Try again</button>
+        <button className="btn" onClick={load}>Try again</button>
       </main>
     )
   if (me === undefined) return null
-  return me ? <Dashboard me={me} onSignedOut={() => setMe(null)} /> : <SignIn onSignedIn={load} />
+  return me ? <Dashboard me={me} onSignedOut={() => setMe(null)} /> : <Home onSignedIn={load} />
 }

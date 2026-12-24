@@ -2,7 +2,8 @@
 
 Build a voice agent without code, talk to it in the browser, and add it to a website.
 
-**Status:** in development. You can sign in, create agents and call them from the browser. Adding them to a website is next.
+**Status:** in development. You can sign in, create agents, call them, and put them on a website. Answers from documents
+are next.
 
 ## How it is built
 
@@ -23,7 +24,20 @@ Session tokens are stored only as hashes, in a table the API's login cannot read
 
 The browser asks the API for a call. Postgres checks the daily limits and records the call in one step, so many requests
 at once cannot pass a limit. The API returns a signed pass for one LiveKit room, and the voice agent answers each pass
-only once. Every call runs in its own process and ends after five minutes.
+only once. Every call runs in its own process and ends after five minutes. Audio and transcripts are not kept.
+
+### The button on a website
+
+`frontend/public/widget.js` is the one line customers add to their site. It draws the button and opens the call window
+(`frontend/src/Embed.tsx`) in a frame, so neither side can read the other's page or cookies.
+
+- **Allowed websites:** the button asks the API whether it may show, and the call window finds out from the browser which
+  site it is on. This stops other websites from using an agent. A program that is not a browser can claim to be any
+  site, so the limits below apply to every call.
+- **Limits:** each visitor per hour, each agent per day, each customer per day, and all of Zuri per day. Visitors are
+  counted by a keyed hash of their network address, which is cleared after an hour, the next time someone calls.
+
+To try it, open `sample-site/index.html` as described at the top of that file.
 
 ## Run it locally
 

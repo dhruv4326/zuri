@@ -136,6 +136,7 @@ async def entrypoint(ctx: JobContext) -> None:
         room_options=room_io.RoomOptions(
             audio_input=room_io.AudioInputOptions(noise_cancellation=noise_cancellation.BVC())
         ),
+        record=False,  # LiveKit Cloud would otherwise keep every call's audio and transcript
     )
 
     async def time_limit() -> None:

@@ -4,12 +4,13 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import text
 
 from .auth import CurrentSession
 from .db import tenant
 from .voices import VOICES
+from .websites import Site
 
 router = APIRouter(prefix="/api/agents")
 
@@ -40,13 +41,22 @@ class AgentInput(BaseModel):
     voice: Annotated[str, AfterValidator(_known_voice)]
     greeting: _text(300)
     instructions: _text(8000)
+    websites: Annotated[list[Site], Field(max_length=10)] = []
+    calls_per_day: Annotated[int, Field(ge=1, le=1000)] = 20
+    visitor_calls_per_hour: Annotated[int, Field(ge=1, le=100)] = 5
+    button_color: Annotated[str, Field(pattern=r"^#[0-9a-f]{6}$")] = "#0c5f4c"
 
 
 class Agent(AgentInput):
     id: UUID
 
 
-COLUMNS = "id, name, language, voice, greeting, instructions"
+class ListedAgent(Agent):
+    calls_this_week: int
+
+
+FIELDS = list(AgentInput.model_fields)
+COLUMNS = ", ".join(["id", *FIELDS])
 
 
 def _found(row) -> dict:
@@ -61,10 +71,16 @@ async def voices(_: CurrentSession):
     return [{"id": name, "gender": voice.gender} for name, voice in VOICES.items()]
 
 
-@router.get("", response_model=list[Agent])
+@router.get("", response_model=list[ListedAgent])
 async def list_agents(session: CurrentSession):
     async with tenant(session.organization_id) as connection:
-        rows = await connection.execute(text(f"SELECT {COLUMNS} FROM agents ORDER BY created_at DESC, id"))
+        rows = await connection.execute(
+            text(
+                f"SELECT {COLUMNS}, (SELECT count(*) FROM calls WHERE agent_id = agents.id "
+                "AND calls.created_at > now() - interval '7 days') AS calls_this_week "
+                "FROM agents ORDER BY created_at DESC, id"
+            )
+        )
         return [dict(row._mapping) for row in rows]
 
 
@@ -80,8 +96,7 @@ async def create_agent(agent: AgentInput, session: CurrentSession):
             raise HTTPException(409, f"You can have up to {MAX_AGENTS} agents. Delete one to add another.")
         row = await connection.execute(
             text(
-                "INSERT INTO agents (name, language, voice, greeting, instructions) "
-                f"VALUES (:name, :language, :voice, :greeting, :instructions) RETURNING {COLUMNS}"
+                f"INSERT INTO agents ({', '.join(FIELDS)}) VALUES (:{', :'.join(FIELDS)}) RETURNING {COLUMNS}"
             ),
             agent.model_dump(),
         )
@@ -100,8 +115,8 @@ async def update_agent(agent_id: UUID, agent: AgentInput, session: CurrentSessio
     async with tenant(session.organization_id) as connection:
         row = await connection.execute(
             text(
-                "UPDATE agents SET name = :name, language = :language, voice = :voice, greeting = :greeting, "
-                f"instructions = :instructions, updated_at = now() WHERE id = :id RETURNING {COLUMNS}"
+                f"UPDATE agents SET {', '.join(f'{field} = :{field}' for field in FIELDS)}, updated_at = now() "
+                f"WHERE id = :id RETURNING {COLUMNS}"
             ),
             {**agent.model_dump(), "id": agent_id},
         )
