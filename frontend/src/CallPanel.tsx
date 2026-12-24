@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { voiceName, type AgentInput } from './agents'
-import { useCall, type CallState } from './useCall'
+import { useCall, type CallState, type Turn } from './useCall'
 
 const STATUS: Record<Exclude<CallState, 'idle'>, string> = {
   connecting: 'Calling…',
@@ -8,6 +8,17 @@ const STATUS: Record<Exclude<CallState, 'idle'>, string> = {
   listening: 'Listening',
   thinking: 'Thinking…',
   speaking: 'Speaking',
+}
+
+/** Speech recognition can split one sentence into several turns. Show them as one. */
+function join(turns: Turn[]): Turn[] {
+  const joined: Turn[] = []
+  for (const turn of turns) {
+    const last = joined.at(-1)
+    if (last?.who === turn.who) joined[joined.length - 1] = { ...last, text: `${last.text} ${turn.text}` }
+    else joined.push(turn)
+  }
+  return joined
 }
 
 /** Shows how a call opens, and becomes the call itself. */
@@ -25,7 +36,7 @@ export default function CallPanel({ id, agent, changed }: { id?: string; agent: 
     <aside className="call" aria-label="Test call">
       {showWords ? (
         <div className="words" ref={words} role="log" lang={agent.language}>
-          {call.turns.map((turn) => <p key={turn.id} className={turn.who}>{turn.text}</p>)}
+          {join(call.turns).map((turn) => <p key={turn.id} className={turn.who}>{turn.text}</p>)}
         </div>
       ) : (
         <div className="opening">

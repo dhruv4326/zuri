@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
@@ -25,7 +26,9 @@ class Settings(BaseSettings):
     livekit_url: str = ""
     livekit_api_key: str = ""
     livekit_api_secret: str = ""
-    # Only the voice agent uses these two
+    # Only the voice agent uses these
+    speech_provider: Literal["smallest", "sarvam"] = "smallest"
+    smallest_api_key: str = ""
     sarvam_api_key: str = ""
     anthropic_api_key: str = ""
     model: str = "claude-haiku-5-5"

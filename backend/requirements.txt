@@ -13,3 +13,4 @@ livekit-plugins-anthropic==1.9.2
 livekit-plugins-noise-cancellation==0.3.3
 livekit-plugins-sarvam==1.9.2
 livekit-plugins-silero==1.9.2
+livekit-plugins-smallestai==1.9.2

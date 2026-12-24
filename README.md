@@ -8,7 +8,7 @@ Build a voice agent without code, talk to it in the browser, and add it to a web
 
 - `frontend/`: React and TypeScript, served by Caddy
 - `backend/`: FastAPI and Postgres (with pgvector)
-- `backend/app/worker.py`: the voice agent, using LiveKit for the call, Sarvam for speech and Claude for the answers
+- `backend/app/worker.py`: the voice agent, using LiveKit for the call, Smallest AI or Sarvam for speech and Claude for the answers
 
 ### Keeping customers apart
 
@@ -33,7 +33,7 @@ Needs Docker, Python 3.11 or later, and Node 22 or later.
 2. Database: `docker compose --env-file .env -f docker-compose.dev.yml up -d`
 3. Backend, in `backend/`: create a virtual environment, `pip install -r requirements-dev.txt`,
    `python -m app.migrate`, then `python -m uvicorn app.main:app --port 8020`
-4. Voice agent, in `backend/`: add the LiveKit, Sarvam and Claude keys to `.env`, then `python -m app.worker dev`
+4. Voice agent, in `backend/`: add the LiveKit, speech and Claude keys to `.env`, then `python -m app.worker dev`
 5. Site, in `frontend/`: `npm install`, then `npm run dev`, and open http://localhost:5174
 
 Tests, in `backend/`: `python -m pytest`. They use a separate `zuri_test` database.

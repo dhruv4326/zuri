@@ -6,7 +6,7 @@ import logging
 from uuid import UUID
 
 from livekit.agents import Agent, AgentServer, AgentSession, JobContext, JobExecutorType, JobProcess, cli, llm, room_io
-from livekit.plugins import anthropic, noise_cancellation, sarvam, silero
+from livekit.plugins import anthropic, noise_cancellation, silero
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
@@ -14,10 +14,10 @@ from sqlalchemy.pool import NullPool
 from .config import settings
 from .db import tenant
 from .prompt import build_prompt
+from .speech import build_stt, build_tts
 
 log = logging.getLogger("zuri")
 
-LOCALE = {"en": "en-IN", "hi": "hi-IN"}
 GOODBYE = {
     "en": "We have reached the time limit for this call. Goodbye.",
     "hi": "इस call का समय पूरा हो गया है। धन्यवाद।",
@@ -100,21 +100,11 @@ async def entrypoint(ctx: JobContext) -> None:
 
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
-        stt=sarvam.STT(
-            api_key=settings.sarvam_api_key,
-            language=LOCALE[agent.language],
-            # codemix keeps the English words that Hindi speakers mix in
-            mode="codemix" if agent.language == "hi" else "transcribe",
-        ),
+        stt=build_stt(agent.language),
         llm=anthropic.LLM(
             api_key=settings.anthropic_api_key, model=settings.model, effort="low", max_tokens=1000
         ),
-        tts=sarvam.TTS(
-            api_key=settings.sarvam_api_key,
-            target_language_code=LOCALE[agent.language],
-            model="bulbul:v3",
-            speaker=agent.voice,
-        ),
+        tts=build_tts(agent.language, agent.voice),
         turn_handling={
             "turn_detection": "vad",
             # A cough or "hmm" does not stop the agent: that takes 0.8 s of speech and at least 3 words.
