@@ -16,7 +16,8 @@ def build_stt(language: str):
             # codemix keeps the English words that Hindi speakers mix in
             mode="codemix" if language == "hi" else "transcribe",
         )
-    return smallestai.STT(api_key=settings.smallest_api_key, language=language)
+    # A little under the 1 s that ends the caller's turn (worker.py), so the words arrive in time and in one piece.
+    return smallestai.STT(api_key=settings.smallest_api_key, language=language, endpointing_timeout_ms=800)
 
 
 def build_tts(language: str, voice: str):

@@ -43,9 +43,10 @@ server = AgentServer(
 
 def prewarm(process: JobProcess) -> None:
     # Strict about when speech starts, so faint voices and short noises are not taken as the caller.
-    # Lenient about when it stops, so a pause mid-sentence does not end the caller's turn.
+    # Lenient about when it stops: the caller's turn ends after 1 s of silence, so a pause mid-sentence
+    # does not split the question. Shorter is faster but cuts people off.
     process.userdata["vad"] = silero.VAD.load(
-        activation_threshold=0.65, deactivation_threshold=0.35, min_speech_duration=0.25
+        activation_threshold=0.65, deactivation_threshold=0.35, min_speech_duration=0.25, min_silence_duration=1.0
     )
 
 
