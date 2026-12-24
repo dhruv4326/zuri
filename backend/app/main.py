@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import agents, auth, calls, websites
+from . import agents, auth, calls, knowledge, websites
 from .config import settings
 from .db import engine, tenant
 
@@ -31,6 +31,7 @@ async def only_from_our_pages(request: Request, call_next):
 app.include_router(auth.router)
 app.include_router(agents.router)
 app.include_router(calls.router)
+app.include_router(knowledge.router)
 app.include_router(websites.router)
 
 

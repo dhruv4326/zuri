@@ -24,7 +24,12 @@
 	header @embed >Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors *"
 
 	handle /api/* {
-		request_body {
+		@pdf path /api/agents/*/knowledge/pdf
+		@other not path /api/agents/*/knowledge/pdf
+		request_body @pdf {
+			max_size 6MB
+		}
+		request_body @other {
 			max_size 256KB
 		}
 		reverse_proxy api:8020 {

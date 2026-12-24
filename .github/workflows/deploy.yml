@@ -42,6 +42,11 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
+      - uses: actions/cache@v6
+        with:
+          path: backend/models
+          key: search-model-${{ hashFiles('backend/app/embeddings.py') }}
+      - run: python -m app.embeddings
       - run: python -m pytest -q
 
   frontend:

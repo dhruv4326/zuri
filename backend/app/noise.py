@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterable, AsyncIterator, Callable
 
-from livekit.agents import Agent, stt
+from livekit.agents import stt
 
 HUMS = set("m mm mmm mhm mhmm hm hmm hmmm uh uhh um umm uhhuh huh ah er हम्म हम्म्म ह्म्म उम्म अम्म अं उं".split())
 # While the agent talks, fewer words than this are a murmur, not someone cutting in.
@@ -29,12 +29,3 @@ async def drop_noise(
             if is_noise(event.alternatives[0].text, agent_speaking()):
                 continue
         yield event
-
-
-class CallAgent(Agent):
-    """An agent that does not take background sounds for the caller."""
-
-    async def stt_node(self, audio, model_settings):
-        events = Agent.default.stt_node(self, audio, model_settings)
-        async for event in drop_noise(events, lambda: self.session.agent_state == "speaking"):
-            yield event

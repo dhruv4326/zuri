@@ -4,11 +4,12 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import text
 
 from .auth import CurrentSession
 from .db import tenant
+from .fields import text_field
 from .voices import VOICES
 from .websites import Site
 
@@ -23,24 +24,12 @@ def _known_voice(voice: str) -> str:
     return voice
 
 
-def _no_nul(value: str) -> str:
-    if "\0" in value:  # Postgres cannot store it
-        raise ValueError("Remove the unreadable character")
-    return value
-
-
-def _text(limit: int):
-    return Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=limit), AfterValidator(_no_nul)
-    ]
-
-
 class AgentInput(BaseModel):
-    name: _text(60)
+    name: text_field(60)
     language: Literal["en", "hi"]
     voice: Annotated[str, AfterValidator(_known_voice)]
-    greeting: _text(300)
-    instructions: _text(8000)
+    greeting: text_field(300)
+    instructions: text_field(8000)
     websites: Annotated[list[Site], Field(max_length=10)] = []
     calls_per_day: Annotated[int, Field(ge=1, le=1000)] = 20
     visitor_calls_per_hour: Annotated[int, Field(ge=1, le=100)] = 5

@@ -9,11 +9,10 @@ from livekit.agents import AgentServer, AgentSession, JobContext, JobExecutorTyp
 from livekit.plugins import anthropic, noise_cancellation, silero
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.pool import NullPool
 
+from .call_agent import CallAgent
 from .config import settings
 from .db import tenant
-from .noise import CallAgent
 from .prompt import build_prompt
 from .speech import build_stt, build_tts
 
@@ -28,8 +27,8 @@ TROUBLE = {
     "hi": "माफ़ कीजिए, अभी जवाब देने में दिक्कत हो रही है। कृपया थोड़ी देर बाद कोशिश करें।",
 }
 
-# A call uses the database only when it starts and ends, so it does not hold a connection open in between.
-engine = create_async_engine(settings.database_url("zuri_app"), poolclass=NullPool)
+# Each call has its own process and needs one connection. Keeping it open makes looking things up faster.
+engine = create_async_engine(settings.database_url("zuri_app"), pool_size=1, pool_pre_ping=True)
 
 server = AgentServer(
     ws_url=settings.livekit_url,
@@ -64,7 +63,8 @@ async def answer(organization: UUID, call: UUID):
                 text(
                     "UPDATE calls SET answered_at = now() FROM agents WHERE calls.id = :call "
                     "AND answered_at IS NULL AND agents.id = calls.agent_id "
-                    "RETURNING name, language, voice, greeting, instructions"
+                    "RETURNING agents.id, name, language, voice, greeting, instructions, "
+                    "EXISTS (SELECT 1 FROM passages WHERE agent_id = agents.id) AS has_knowledge"
                 ),
                 {"call": call},
             )
@@ -131,7 +131,13 @@ async def entrypoint(ctx: JobContext) -> None:
             failing = asyncio.create_task(give_up())
 
     await session.start(
-        agent=CallAgent(instructions=build_prompt(agent.name, agent.language, agent.instructions)),
+        agent=CallAgent(
+            build_prompt(agent.name, agent.language, agent.instructions, agent.has_knowledge),
+            organization,
+            agent.id,
+            engine,
+            agent.has_knowledge,
+        ),
         room=ctx.room,
         room_options=room_io.RoomOptions(
             audio_input=room_io.AudioInputOptions(noise_cancellation=noise_cancellation.BVC())
