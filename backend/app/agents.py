@@ -10,6 +10,7 @@ from sqlalchemy import text
 from .auth import CurrentSession
 from .db import tenant
 from .fields import text_field
+from .history import Sound, shrink
 from .voices import VOICES
 from .websites import Site
 
@@ -42,6 +43,7 @@ class Agent(AgentInput):
 
 class ListedAgent(Agent):
     calls_this_week: int
+    last_call: Sound | None
 
 
 FIELDS = list(AgentInput.model_fields)
@@ -66,11 +68,20 @@ async def list_agents(session: CurrentSession):
         rows = await connection.execute(
             text(
                 f"SELECT {COLUMNS}, (SELECT count(*) FROM calls WHERE agent_id = agents.id "
-                "AND calls.created_at > now() - interval '7 days') AS calls_this_week "
-                "FROM agents ORDER BY created_at DESC, id"
+                "AND calls.created_at > now() - interval '7 days') AS calls_this_week, "
+                "agent_sound, caller_sound FROM agents LEFT JOIN LATERAL (SELECT agent_sound, caller_sound "
+                "FROM conversations WHERE agent_id = agents.id ORDER BY started_at DESC LIMIT 1) last ON true "
+                "ORDER BY created_at DESC, id"
             )
         )
-        return [dict(row._mapping) for row in rows]
+        return [
+            {
+                **row._mapping,
+                "last_call": row.agent_sound
+                and {"agent_sound": shrink(row.agent_sound), "caller_sound": shrink(row.caller_sound)},
+            }
+            for row in rows
+        ]
 
 
 @router.post("", response_model=Agent, status_code=201)

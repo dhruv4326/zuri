@@ -1,3 +1,5 @@
+import type { Sound } from './callData'
+
 export type Language = 'en' | 'hi'
 export type AgentInput = {
   name: string
@@ -11,7 +13,7 @@ export type AgentInput = {
   button_color: string
 }
 export type Agent = AgentInput & { id: string }
-export type ListedAgent = Agent & { calls_this_week: number }
+export type ListedAgent = Agent & { calls_this_week: number; last_call: Sound | null }
 export type Voice = { id: string; gender: 'female' | 'male' }
 
 export const LANGUAGES: Record<Language, { label: string; greeting: string; button: string }> = {

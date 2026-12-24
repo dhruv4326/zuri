@@ -7,6 +7,7 @@ from livekit.agents import llm
 from app import knowledge
 from app.auth import current_session
 from app.call_agent import CallAgent
+from app.call_record import CallRecord
 from app.db import engine
 from app.passages import OVERLAP, SIZE, split
 from app.pdf import MAX_PAGES, PROBLEMS, Unreadable, read_pdf
@@ -133,7 +134,7 @@ def test_split():
 async def ask(client, url, *said: str) -> str:
     """What the language model would receive as the caller's last message."""
     session = await current_session(client)  # it only needs the cookies
-    agent = CallAgent("", session.organization_id, url.split("/")[3], engine, has_knowledge=True)
+    agent = CallAgent("", session.organization_id, url.split("/")[3], engine, has_knowledge=True, record=CallRecord())
     context = llm.ChatContext.empty()
     for words in said:
         context.add_message(role="user", content=words)
