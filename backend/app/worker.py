@@ -5,7 +5,7 @@ import json
 import logging
 from uuid import UUID
 
-from livekit.agents import Agent, AgentServer, AgentSession, JobContext, JobExecutorType, JobProcess, cli, llm, room_io
+from livekit.agents import AgentServer, AgentSession, JobContext, JobExecutorType, JobProcess, cli, llm, room_io
 from livekit.plugins import anthropic, noise_cancellation, silero
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -13,6 +13,7 @@ from sqlalchemy.pool import NullPool
 
 from .config import settings
 from .db import tenant
+from .noise import CallAgent
 from .prompt import build_prompt
 from .speech import build_stt, build_tts
 
@@ -129,7 +130,7 @@ async def entrypoint(ctx: JobContext) -> None:
             failing = asyncio.create_task(give_up())
 
     await session.start(
-        agent=Agent(instructions=build_prompt(agent.name, agent.language, agent.instructions)),
+        agent=CallAgent(instructions=build_prompt(agent.name, agent.language, agent.instructions)),
         room=ctx.room,
         room_options=room_io.RoomOptions(
             audio_input=room_io.AudioInputOptions(noise_cancellation=noise_cancellation.BVC())
