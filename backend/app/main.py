@@ -7,26 +7,26 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import agents, auth, calls, history, knowledge, websites
+from . import agents, auth, calls, demo, history, knowledge, websites
 from .config import settings
 from .db import engine, tenant
 
 log = logging.getLogger("zuri")
 
 
-async def forget_old_conversations() -> None:
+async def forget_old() -> None:
     while True:
         try:
             async with engine.begin() as connection:
-                await connection.execute(text("SELECT forget_old_conversations()"))
+                await connection.execute(text("SELECT forget_old_conversations(), forget_old_demos()"))
         except Exception:
-            log.exception("Could not clear old conversations")
+            log.exception("Could not clear old conversations and demos")
         await asyncio.sleep(3600)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    forgetting = asyncio.create_task(forget_old_conversations())
+    forgetting = asyncio.create_task(forget_old())
     yield
     forgetting.cancel()
 
@@ -55,6 +55,7 @@ async def only_from_our_pages(request: Request, call_next):
 app.include_router(auth.router)
 app.include_router(agents.router)
 app.include_router(calls.router)
+app.include_router(demo.router)
 app.include_router(history.router)
 app.include_router(knowledge.router)
 app.include_router(websites.router)
@@ -80,4 +81,5 @@ async def me(session: auth.CurrentSession):
                 {"id": session.user_id},
             )
         ).one()
-    return {**row._mapping, "calls_per_day": settings.max_calls_per_day}
+    calls_per_day = settings.demo_calls_per_visitor if session.demo else settings.max_calls_per_day
+    return {**row._mapping, "calls_per_day": calls_per_day, "demo": session.demo}

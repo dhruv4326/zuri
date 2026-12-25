@@ -17,11 +17,12 @@ function toSite(typed: string): string {
 
 type Props = {
   id: string
+  demo: boolean
   agent: AgentInput
   set: <K extends keyof AgentInput>(key: K, value: AgentInput[K]) => void
 }
 
-export function WebsiteSettings({ id, agent, set }: Props) {
+export function WebsiteSettings({ id, demo, agent, set }: Props) {
   const [typed, setTyped] = useState('')
   const [problem, setProblem] = useState('')
   const [copied, setCopied] = useState('')
@@ -52,6 +53,7 @@ export function WebsiteSettings({ id, agent, set }: Props) {
 
   return (
     <>
+      {demo && <p>You can try these settings, but the button of a demo agent does not work on real websites.</p>}
       <div className="field">
         <label htmlFor="site"><b>Allowed websites</b></label>
         <small>The button works only on these sites, with or without www.</small>

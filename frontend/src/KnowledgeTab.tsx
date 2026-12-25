@@ -13,7 +13,7 @@ function day(created: string): string {
 }
 
 /** Unlike the other tabs, changes here are saved at once. `onDraft` says whether a question is half written. */
-export default function KnowledgeTab({ id, onDraft }: { id: string; onDraft: (drafting: boolean) => void }) {
+export default function KnowledgeTab({ id, demo, onDraft }: { id: string; demo: boolean; onDraft: (drafting: boolean) => void }) {
   const [sources, setSources] = useState<Source[]>()
   const [draft, setDraft] = useState<Draft>()
   const [busy, setBusy] = useState('')
@@ -123,10 +123,11 @@ export default function KnowledgeTab({ id, onDraft }: { id: string; onDraft: (dr
       {!draft && sources && (
         <div className="add">
           <input ref={picker} type="file" accept="application/pdf,.pdf" hidden onChange={addPdf} />
-          <button className="btn" disabled={!!busy} onClick={() => picker.current?.click()}>Add a PDF</button>
-          <button className="btn quiet" disabled={!!busy} onClick={() => write({ question: '', answer: '' })}>Add a question and answer</button>
+          {!demo && <button className="btn" disabled={!!busy} onClick={() => picker.current?.click()}>Add a PDF</button>}
+          <button className={demo ? 'btn' : 'btn quiet'} disabled={!!busy} onClick={() => write({ question: '', answer: '' })}>Add a question and answer</button>
         </div>
       )}
+      {demo && <p className="soft">With an account you can add PDFs too.</p>}
       <p className="soft" role="status">{busy ? `${busy}…` : status}</p>
       {error && <p className="error" role="alert">{error}</p>}
     </div>

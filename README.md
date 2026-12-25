@@ -3,7 +3,7 @@
 Build a voice agent without code, talk to it in the browser, and add it to a website.
 
 **Status:** in development. You can sign in, create agents, teach them from PDFs and questions with answers, call them,
-put them on a website, and read past calls with their speed and cost.
+put them on a website, and read past calls with their speed and cost. Anyone can try the demo without an account.
 
 ## How it is built
 
@@ -37,6 +37,17 @@ During a call, the voice agent notes what each side said and when, and how loud 
   caller's turn. The history shows the median.
 - **Cost** is worked out from the services' own usage counts and the prices in `backend/app/cost.py`. Update them when a
   price or model changes. LiveKit's minutes are not included.
+
+### The demo
+
+"Try the demo" gives each visitor a customer account of their own with made-up agents and past calls
+(`backend/app/demo.py`), so visitors never see each other's changes and nothing is shared with real customers.
+
+- **Calls:** 3 a day for each visitor, however many demos they open, 15 a day for all demos together, and 2 minutes each.
+  Change these in `.env`.
+- **Left out:** PDFs, and the button on real websites.
+- **Deleted:** it stops working after a day and is deleted after two, together with the keyed hash of the visitor's
+  network address that the limits need.
 
 ### Knowledge
 

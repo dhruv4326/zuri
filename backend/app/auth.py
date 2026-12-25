@@ -38,9 +38,10 @@ oauth.register(
 class Session:
     user_id: UUID
     organization_id: UUID
+    demo: bool
 
 
-def _hash(token: str) -> bytes:
+def hash_token(token: str) -> bytes:
     # Only the hash is stored, so a leaked database does not contain working sessions.
     return hashlib.sha256(token.encode()).digest()
 
@@ -49,14 +50,20 @@ async def current_session(request: Request) -> Session:
     if token := request.cookies.get(COOKIE):
         async with engine.begin() as connection:
             row = (
-                await connection.execute(text("SELECT * FROM auth_session(:hash)"), {"hash": _hash(token)})
+                await connection.execute(text("SELECT * FROM auth_session(:hash)"), {"hash": hash_token(token)})
             ).one_or_none()
         if row:
-            return Session(row.user_id, row.organization_id)
+            return Session(row.user_id, row.organization_id, row.demo)
     raise HTTPException(401, "Sign in to continue.")
 
 
 CurrentSession = Annotated[Session, Depends(current_session)]
+
+
+def set_session_cookie(response: Response, token: str, seconds: int) -> None:
+    response.set_cookie(
+        COOKIE, token, max_age=seconds, path="/", secure=settings.secure, httponly=True, samesite="lax"
+    )
 
 
 async def _start_session(response: Response, subject: str, email: str, name: str, picture: str | None) -> None:
@@ -69,13 +76,11 @@ async def _start_session(response: Response, subject: str, email: str, name: str
                 "email": email,
                 "name": name,
                 "picture": picture,
-                "hash": _hash(token),
+                "hash": hash_token(token),
                 "days": SESSION_DAYS,
             },
         )
-    response.set_cookie(
-        COOKIE, token, max_age=SESSION_DAYS * 86400, path="/", secure=settings.secure, httponly=True, samesite="lax"
-    )
+    set_session_cookie(response, token, SESSION_DAYS * 86400)
 
 
 @router.get("/options")
@@ -128,5 +133,5 @@ async def dev(response: Response):
 async def sign_out(request: Request, response: Response):
     if token := request.cookies.get(COOKIE):
         async with engine.begin() as connection:
-            await connection.execute(text("SELECT auth_sign_out(:hash)"), {"hash": _hash(token)})
+            await connection.execute(text("SELECT auth_sign_out(:hash)"), {"hash": hash_token(token)})
     response.delete_cookie(COOKIE, path="/", secure=settings.secure, httponly=True, samesite="lax")

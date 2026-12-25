@@ -3,7 +3,7 @@ import type { Agent } from './agents'
 import { api } from './api'
 import CallTable from './CallTable'
 
-export default function Calls() {
+export default function Calls({ demo }: { demo: boolean }) {
   const [agents, setAgents] = useState<Agent[]>([])
   const [agent, setAgent] = useState('')
 
@@ -22,7 +22,7 @@ export default function Calls() {
           </select>
         )}
       </div>
-      <CallTable key={agent} agent={agent || undefined} />
+      <CallTable key={agent} demo={demo} agent={agent || undefined} />
     </>
   )
 }

@@ -8,6 +8,13 @@ x-database: &database
   DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
   SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
   PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in .env}
+  # Optional limits: passed on only if .env sets them
+  MAX_CALL_SECONDS:
+  MAX_CALLS_PER_DAY:
+  MAX_CALLS_PER_DAY_TOTAL:
+  DEMO_CALL_SECONDS:
+  DEMO_CALLS_PER_VISITOR:
+  DEMO_CALLS_PER_DAY:
 
 services:
   db:

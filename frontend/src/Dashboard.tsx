@@ -14,6 +14,7 @@ export type Me = {
   organization: string
   calls_today: number
   calls_per_day: number
+  demo: boolean
 }
 
 export default function Dashboard({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
@@ -55,19 +56,25 @@ export default function Dashboard({ me, onSignedOut }: { me: Me; onSignedOut: ()
         <div className="person">
           {me.picture_url ? <img src={me.picture_url} alt="" width="32" height="32" referrerPolicy="no-referrer" /> : <i aria-hidden="true">{me.name[0]}</i>}
           <span>
-            <b title={me.email}>{me.name}</b>
-            <button onClick={signOut}>Sign out</button>
+            <b title={me.email || undefined}>{me.name}</b>
+            <button onClick={signOut}>{me.demo ? 'Leave the demo' : 'Sign out'}</button>
           </span>
         </div>
       </header>
       <main>
+        {me.demo && (
+          <p className="demo">
+            <span>This demo is yours alone and lasts a day. Its agents and past calls are made up.</span>
+            <a href="/api/auth/google">Sign in to keep your own</a>
+          </p>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         {agent ? (
-          <AgentEditor key={agent} id={agent === 'new' ? undefined : agent} onCall={() => setCallsToday((n) => n + 1)} />
+          <AgentEditor key={agent} id={agent === 'new' ? undefined : agent} demo={me.demo} onCall={() => setCallsToday((n) => n + 1)} />
         ) : call ? (
           <CallPage key={call} id={call} />
         ) : calls ? (
-          <Calls />
+          <Calls demo={me.demo} />
         ) : (
           <AgentList />
         )}

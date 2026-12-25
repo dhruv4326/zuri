@@ -35,7 +35,10 @@ class Settings(BaseSettings):
 
     max_call_seconds: int = 300
     max_calls_per_day: int = 20  # for each customer
-    max_calls_per_day_total: int = 60  # for all of Zuri
+    max_calls_per_day_total: int = 60  # for all of Zuri, demos included
+    demo_call_seconds: int = 120
+    demo_calls_per_visitor: int = 3  # a day
+    demo_calls_per_day: int = 15  # for all demos together
 
     @model_validator(mode="after")
     def check(self):

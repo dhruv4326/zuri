@@ -21,6 +21,7 @@ from .pdf import Unreadable, read_pdf
 router = APIRouter(prefix="/api/agents/{agent_id}/knowledge")
 
 MAX_SOURCES = 50
+MAX_DEMO_SOURCES = 10
 MAX_PASSAGES = 2000  # for each agent
 MAX_PDF_BYTES = 5 * 1024 * 1024
 
@@ -44,7 +45,9 @@ class Source(BaseModel):
 COLUMNS = ", ".join(Source.model_fields)
 
 
-async def _check_room(connection: AsyncConnection, agent_id: UUID, new_passages: int = 1) -> None:
+async def _check_room(
+    connection: AsyncConnection, agent_id: UUID, new_passages: int = 1, demo: bool = False
+) -> None:
     # Locks the agent, so simultaneous requests cannot pass the limit together.
     if (
         await connection.execute(text("SELECT 1 FROM agents WHERE id = :id FOR UPDATE"), {"id": agent_id})
@@ -52,7 +55,7 @@ async def _check_room(connection: AsyncConnection, agent_id: UUID, new_passages:
         raise HTTPException(404, "This agent does not exist. It may have been deleted.")
     count = "SELECT (SELECT count(*) FROM sources WHERE agent_id = :id), (SELECT count(*) FROM passages WHERE agent_id = :id)"
     sources, passages = (await connection.execute(text(count), {"id": agent_id})).one()
-    if sources >= MAX_SOURCES or passages + new_passages > MAX_PASSAGES:
+    if sources >= (MAX_DEMO_SOURCES if demo else MAX_SOURCES) or passages + new_passages > MAX_PASSAGES:
         raise HTTPException(409, "This agent's knowledge is full. Remove something to add more.")
 
 
@@ -111,6 +114,8 @@ async def list_sources(agent_id: UUID, session: CurrentSession):
 async def add_pdf(
     agent_id: UUID, name: Annotated[str, Query(min_length=1, max_length=300)], request: Request, session: CurrentSession
 ):
+    if session.demo:  # reading a PDF is slow work, so not for people we don't know
+        raise HTTPException(403, "The demo does not take PDFs. Sign in to add yours.")
     async with tenant(session.organization_id) as connection:
         await _check_room(connection, agent_id)
     content = await _receive(request)
@@ -131,7 +136,7 @@ async def add_pdf(
 async def add_question(agent_id: UUID, entry: Question, session: CurrentSession):
     passage = f"{entry.question}\n{entry.answer}"
     async with tenant(session.organization_id) as connection:
-        await _check_room(connection, agent_id)
+        await _check_room(connection, agent_id, demo=session.demo)
         vectors = await asyncio.to_thread(embed_passages, [passage])
         source = await _add(connection, agent_id, entry.question, entry.answer, None)
         await _save_passages(connection, agent_id, source["id"], [passage], vectors)

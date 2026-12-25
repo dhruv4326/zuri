@@ -66,7 +66,8 @@ async def answer(organization: UUID, call: UUID):
                     "UPDATE calls SET answered_at = now() FROM agents WHERE calls.id = :call "
                     "AND answered_at IS NULL AND agents.id = calls.agent_id "
                     "RETURNING agents.id, name, language, voice, greeting, instructions, "
-                    "EXISTS (SELECT 1 FROM passages WHERE agent_id = agents.id) AS has_knowledge"
+                    "EXISTS (SELECT 1 FROM passages WHERE agent_id = agents.id) AS has_knowledge, "
+                    "(SELECT demo FROM organizations) AS demo"
                 ),
                 {"call": call},
             )
@@ -182,7 +183,7 @@ async def entrypoint(ctx: JobContext) -> None:
     )
 
     async def time_limit() -> None:
-        await asyncio.sleep(settings.max_call_seconds)
+        await asyncio.sleep(settings.demo_call_seconds if agent.demo else settings.max_call_seconds)
         await session.say(GOODBYE[agent.language], allow_interruptions=False)
         await ctx.delete_room()
 

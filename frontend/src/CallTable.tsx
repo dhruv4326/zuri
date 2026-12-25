@@ -5,7 +5,7 @@ import { clock, drawn, PAGE, wait, when, type ListedCall } from './callData'
 import { Link } from './router'
 
 /** Past calls, newest first. With `agent`, only that agent's. */
-export default function CallTable({ agent }: { agent?: string }) {
+export default function CallTable({ agent, demo }: { agent?: string; demo: boolean }) {
   const [calls, setCalls] = useState<ListedCall[]>()
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -67,7 +67,7 @@ export default function CallTable({ agent }: { agent?: string }) {
       )}
       {error && <p className="error spaced" role="alert">{error}</p>}
       {more && <p className="spaced"><button className="btn quiet" disabled={busy} onClick={() => load(calls!)}>Show older calls</button></p>}
-      {!!calls?.length && !more && <p className="soft spaced">Calls are kept for 30 days.</p>}
+      {!demo && !!calls?.length && !more && <p className="soft spaced">Calls are kept for 30 days.</p>}
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from './api'
 import CallLine, { type Moment } from './CallLine'
 import Logo from './Logo'
@@ -82,6 +82,7 @@ function SampleCall() {
 
 export default function Home({ onSignedIn }: { onSignedIn: () => void }) {
   const [options, setOptions] = useState<{ google: boolean; dev: boolean }>()
+  const [opening, setOpening] = useState(false)
   const [error, setError] = useState(() =>
     new URLSearchParams(location.search).has('signin') ? 'Google sign-in did not finish. Try again.' : '',
   )
@@ -91,14 +92,17 @@ export default function Home({ onSignedIn }: { onSignedIn: () => void }) {
     api<{ google: boolean; dev: boolean }>('/auth/options').then(setOptions, (e: Error) => setError(e.message))
   }, [])
 
-  const devSignIn = useCallback(async () => {
+  async function enter(how: '/demo' | '/auth/dev') {
+    setError('')
+    setOpening(true)
     try {
-      await api('/auth/dev', 'POST')
+      await api(how, 'POST')
       onSignedIn()
     } catch (e) {
       setError((e as Error).message)
+      setOpening(false)
     }
-  }, [onSignedIn])
+  }
 
   return (
     <div className="home">
@@ -113,10 +117,11 @@ export default function Home({ onSignedIn }: { onSignedIn: () => void }) {
             <p>Write down what people ask you every day. Zuri turns it into a voice agent that answers on your site, in English or Hindi.</p>
             {error && <p className="error" role="alert">{error}</p>}
             <div className="enter">
-              {options?.google && <a className="btn big" href="/api/auth/google">Continue with Google</a>}
-              {options?.dev && <button className="btn big quiet" onClick={devSignIn}>Continue as test user</button>}
-              {options && !options.google && !options.dev && <p className="error">Sign-in is not set up yet.</p>}
+              <button className="btn big" onClick={() => enter('/demo')} disabled={opening}>{opening ? 'Opening…' : 'Try the demo'}</button>
+              {options?.google && <a className="btn big quiet" href="/api/auth/google">Continue with Google</a>}
+              {options?.dev && <button className="btn big quiet" onClick={() => enter('/auth/dev')} disabled={opening}>Continue as test user</button>}
             </div>
+            <p className="soft small">The demo needs no account. Call a sample agent, change what it says, and call again.</p>
           </div>
         </section>
         <SampleCall />

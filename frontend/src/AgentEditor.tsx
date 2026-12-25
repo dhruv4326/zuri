@@ -31,7 +31,7 @@ If someone wants to order, tell them to visit the shop.
 If you don't know something, say so.`
 
 /** `id` is missing for a new agent. */
-export default function AgentEditor({ id, onCall }: { id?: string; onCall: () => void }) {
+export default function AgentEditor({ id, demo, onCall }: { id?: string; demo: boolean; onCall: () => void }) {
   const [tab, setTab] = useState<Tab>('setup')
   const [saved, setSaved] = useState<AgentInput | undefined>(id ? undefined : EMPTY)
   const [agent, setAgent] = useState<AgentInput>(EMPTY)
@@ -140,12 +140,12 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
       )}
       {error && <p className="error" role="alert">{error}</p>}
 
-      {id && tab === 'calls' && <CallTable agent={id} />}
+      {id && tab === 'calls' && <CallTable demo={demo} agent={id} />}
       <div className="columns" hidden={tab === 'calls'}>
         <form id="agent" onSubmit={save} hidden={tab === 'knowledge'}>
           <fieldset disabled={busy}>
             {tab === 'website' && id ? (
-              <WebsiteSettings id={id} agent={agent} set={set} />
+              <WebsiteSettings id={id} demo={demo} agent={agent} set={set} />
             ) : (
               <>
                 <label>
@@ -185,10 +185,10 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
             )}
           </fieldset>
         </form>
-        {id && <div hidden={tab !== 'knowledge'}><KnowledgeTab id={id} onDraft={setDrafting} /></div>}
+        {id && <div hidden={tab !== 'knowledge'}><KnowledgeTab id={id} demo={demo} onDraft={setDrafting} /></div>}
         {tab === 'website' && <WebsitePreview agent={agent} />}
         {/* Stays in place behind the Website tab, so opening it does not cut off a test call. */}
-        <div className="beside" hidden={tab === 'website'}><CallPanel id={id} agent={agent} changed={changed} onCall={onCall} /></div>
+        <div className={id ? 'beside ready' : 'beside'} hidden={tab === 'website'}><CallPanel id={id} agent={agent} changed={changed} onCall={onCall} /></div>
       </div>
 
       <dialog ref={confirmDelete} aria-labelledby="delete-title">

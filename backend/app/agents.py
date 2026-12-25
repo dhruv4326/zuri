@@ -17,6 +17,7 @@ from .websites import Site
 router = APIRouter(prefix="/api/agents")
 
 MAX_AGENTS = 20
+MAX_DEMO_AGENTS = 5
 
 
 def _known_voice(voice: str) -> str:
@@ -86,14 +87,15 @@ async def list_agents(session: CurrentSession):
 
 @router.post("", response_model=Agent, status_code=201)
 async def create_agent(agent: AgentInput, session: CurrentSession):
+    limit = MAX_DEMO_AGENTS if session.demo else MAX_AGENTS
     async with tenant(session.organization_id) as connection:
         # One at a time per customer, so simultaneous requests cannot pass the limit together.
         await connection.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
             {"key": f"agents:{session.organization_id}"},
         )
-        if (await connection.execute(text("SELECT count(*) FROM agents"))).scalar_one() >= MAX_AGENTS:
-            raise HTTPException(409, f"You can have up to {MAX_AGENTS} agents. Delete one to add another.")
+        if (await connection.execute(text("SELECT count(*) FROM agents"))).scalar_one() >= limit:
+            raise HTTPException(409, f"You can have up to {limit} agents. Delete one to add another.")
         row = await connection.execute(
             text(
                 f"INSERT INTO agents ({', '.join(FIELDS)}) VALUES (:{', :'.join(FIELDS)}) RETURNING {COLUMNS}"
