@@ -11,7 +11,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from .call_agent import CallAgent
+from .call_record import CallRecord
 from .config import settings
+from .cost import cost
 from .db import tenant
 from .prompt import build_prompt
 from .speech import build_stt, build_tts
@@ -78,6 +80,23 @@ async def hang_up(organization: UUID, call: UUID) -> None:
         )
 
 
+async def save(organization: UUID, call: UUID, language: str, record: CallRecord, spent: float | None) -> None:
+    if not record.turns:
+        return
+    async with tenant(organization, engine) as connection:
+        # Saves nothing if the agent was deleted during the call.
+        await connection.execute(
+            text(
+                "INSERT INTO conversations (call_id, agent_id, language, started_at, seconds, reply_seconds, cost, "
+                "turns, agent_sound, caller_sound) SELECT id, agent_id, :language, to_timestamp(:started), :seconds, "
+                "CAST(:reply_seconds AS real), CAST(CAST(:cost AS float8) AS numeric), CAST(:turns AS jsonb), "
+                "CAST(:agent_sound AS smallint[]), CAST(:caller_sound AS smallint[]) "
+                "FROM calls WHERE id = :call AND agent_id IS NOT NULL"
+            ),
+            {"call": call, "language": language, "cost": spent, **record.row()},
+        )
+
+
 @server.rtc_session(agent_name=settings.worker_name)
 async def entrypoint(ctx: JobContext) -> None:
     job = json.loads(ctx.job.metadata)
@@ -92,14 +111,7 @@ async def entrypoint(ctx: JobContext) -> None:
     timer: asyncio.Task | None = None
     failing: asyncio.Task | None = None
 
-    async def finish() -> None:
-        if timer:
-            timer.cancel()
-        await hang_up(organization, call)
-
-    ctx.add_shutdown_callback(finish)
-    await ctx.connect()
-
+    record = CallRecord()
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
         stt=build_stt(agent.language),
@@ -113,6 +125,29 @@ async def entrypoint(ctx: JobContext) -> None:
             "interruption": {"mode": "vad", "min_duration": 0.8, "min_words": 3, "resume_false_interruption": True},
         },
     )
+
+    @session.on("conversation_item_added")
+    def on_message(event) -> None:
+        if isinstance(event.item, llm.ChatMessage):
+            record.add_message(event.item)
+
+    # The call is over when the caller hangs up. Closing the session and the room takes longer.
+    ctx.room.on("participant_disconnected", lambda _: record.end())
+    ctx.room.on("disconnected", lambda _: record.end())
+    # Without this, LiveKit keeps the process for another 15 s, and the call shows up in the history only then.
+    session.on("close", lambda _: ctx.shutdown("call ended"))
+
+    async def finish() -> None:
+        if timer:
+            timer.cancel()
+        await hang_up(organization, call)
+        await session.aclose()  # adds a reply that was cut off
+        if record.started_at is not None:
+            record.end()
+            await save(organization, call, agent.language, record, cost(session.usage.model_usage))
+
+    ctx.add_shutdown_callback(finish)
+    await ctx.connect()
 
     async def give_up() -> None:
         log.error("Speech failed, ending call %s", call)
@@ -137,6 +172,7 @@ async def entrypoint(ctx: JobContext) -> None:
             agent.id,
             engine,
             agent.has_knowledge,
+            record,
         ),
         room=ctx.room,
         room_options=room_io.RoomOptions(
@@ -150,6 +186,7 @@ async def entrypoint(ctx: JobContext) -> None:
         await session.say(GOODBYE[agent.language], allow_interruptions=False)
         await ctx.delete_room()
 
+    record.start()
     timer = asyncio.create_task(time_limit())
     session.say(agent.greeting)
 

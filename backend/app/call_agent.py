@@ -6,6 +6,7 @@ from uuid import UUID
 
 from livekit.agents import Agent, llm
 
+from .call_record import CallRecord
 from .db import tenant
 from .embeddings import embed_question, load
 from .noise import drop_noise
@@ -17,16 +18,23 @@ LOOKUP_SECONDS = 1.0
 
 
 class CallAgent(Agent):
-    def __init__(self, instructions: str, organization: UUID, agent: UUID, engine, has_knowledge: bool) -> None:
+    def __init__(
+        self, instructions: str, organization: UUID, agent: UUID, engine, has_knowledge: bool, record: CallRecord
+    ) -> None:
         super().__init__(instructions=instructions)
         self._organization, self._agent, self._engine = organization, agent, engine
-        self._has_knowledge = has_knowledge
+        self._has_knowledge, self._record = has_knowledge, record
         if has_knowledge:
             # Takes about a second, so do it while the greeting plays.
             self._loading = asyncio.create_task(asyncio.to_thread(load))
 
     async def stt_node(self, audio, model_settings):
-        events = Agent.default.stt_node(self, audio, model_settings)
+        async def heard():
+            async for frame in audio:
+                self._record.hear_caller(frame)
+                yield frame
+
+        events = Agent.default.stt_node(self, heard(), model_settings)
         async for event in drop_noise(events, lambda: self.session.agent_state == "speaking"):
             yield event
 
@@ -35,6 +43,12 @@ class CallAgent(Agent):
             await self._add_knowledge(chat_ctx)
         async for chunk in Agent.default.llm_node(self, chat_ctx, tools, model_settings):
             yield chunk
+
+    async def tts_node(self, text, model_settings):
+        self._record.new_reply()
+        async for frame in Agent.default.tts_node(self, text, model_settings):
+            self._record.hear_reply(frame)
+            yield frame
 
     async def _add_knowledge(self, chat_ctx: llm.ChatContext) -> None:
         """Puts what was found next to the caller's last message, for this one answer only."""

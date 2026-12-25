@@ -1,13 +1,37 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import agents, auth, calls, knowledge, websites
+from . import agents, auth, calls, history, knowledge, websites
 from .config import settings
 from .db import engine, tenant
 
-app = FastAPI(title="Zuri", docs_url=None, redoc_url=None, openapi_url=None)
+log = logging.getLogger("zuri")
+
+
+async def forget_old_conversations() -> None:
+    while True:
+        try:
+            async with engine.begin() as connection:
+                await connection.execute(text("SELECT forget_old_conversations()"))
+        except Exception:
+            log.exception("Could not clear old conversations")
+        await asyncio.sleep(3600)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    forgetting = asyncio.create_task(forget_old_conversations())
+    yield
+    forgetting.cancel()
+
+
+app = FastAPI(title="Zuri", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 # Remembers which sign-in attempt this browser started. Not used once the person is signed in.
 app.add_middleware(
@@ -31,6 +55,7 @@ async def only_from_our_pages(request: Request, call_next):
 app.include_router(auth.router)
 app.include_router(agents.router)
 app.include_router(calls.router)
+app.include_router(history.router)
 app.include_router(knowledge.router)
 app.include_router(websites.router)
 

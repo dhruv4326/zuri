@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGES, voiceName, type ListedAgent } from './agents'
 import { api } from './api'
+import CallLine from './CallLine'
+import { drawn } from './callData'
 import { Link } from './router'
 
 export default function AgentList() {
@@ -26,9 +28,9 @@ export default function AgentList() {
         </div>
       )}
       {!!agents?.length && (
-        <table className="agents">
+        <table className="list agents">
           <thead>
-            <tr><th>Name</th><th>Greeting</th><th>Website</th><th>Calls this week</th></tr>
+            <tr><th>Name</th><th>Website</th><th>Last call</th><th>Calls this week</th></tr>
           </thead>
           <tbody>
             {agents.map((agent) => (
@@ -37,8 +39,8 @@ export default function AgentList() {
                   <Link href={`/agents/${agent.id}`}>{agent.name}</Link>
                   <small>{LANGUAGES[agent.language].label}, {voiceName(agent.voice)}’s voice</small>
                 </td>
-                <td className="says" lang={agent.language}><span>{agent.greeting}</span></td>
                 <td><span className={agent.websites.length ? 'live' : 'live off'}>{agent.websites[0] ?? 'Not on a website'}</span></td>
+                <td className="sound">{agent.last_call ? <CallLine height={36} step={4} moments={drawn(agent.last_call)} /> : <span className="soft">None yet</span>}</td>
                 <td className="num">{agent.calls_this_week}</td>
               </tr>
             ))}

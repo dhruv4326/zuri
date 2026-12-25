@@ -3,7 +3,7 @@
 Build a voice agent without code, talk to it in the browser, and add it to a website.
 
 **Status:** in development. You can sign in, create agents, teach them from PDFs and questions with answers, call them,
-and put them on a website. A history of calls is next.
+put them on a website, and read past calls with their speed and cost.
 
 ## How it is built
 
@@ -24,7 +24,19 @@ Session tokens are stored only as hashes, in a table the API's login cannot read
 
 The browser asks the API for a call. Postgres checks the daily limits and records the call in one step, so many requests
 at once cannot pass a limit. The API returns a signed pass for one LiveKit room, and the voice agent answers each pass
-only once. Every call runs in its own process and ends after five minutes. Audio and transcripts are not kept.
+only once. Every call runs in its own process and ends after five minutes.
+
+### Call history
+
+During a call, the voice agent notes what each side said and when, and how loud they were ten times a second
+(`backend/app/call_record.py`). It saves this when the call ends. That is enough to draw the call and replay it silently.
+
+- **No sound is kept**, by us or by LiveKit. The written conversation is deleted after 30 days, or with its agent. The call
+  window tells visitors that the business can read the call.
+- **Reply time** runs from the caller's last word to the agent's first, so it includes the second of silence that ends a
+  caller's turn. The history shows the median.
+- **Cost** is worked out from the services' own usage counts and the prices in `backend/app/cost.py`. Update them when a
+  price or model changes. LiveKit's minutes are not included.
 
 ### Knowledge
 

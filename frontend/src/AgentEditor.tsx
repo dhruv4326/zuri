@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LANGUAGES, voiceName, type Agent, type AgentInput, type Language, type Voice } from './agents'
 import { api } from './api'
 import CallPanel from './CallPanel'
+import CallTable from './CallTable'
 import KnowledgeTab from './KnowledgeTab'
 import { Link, navigate, useUnsaved } from './router'
 import { WebsitePreview, WebsiteSettings } from './WebsiteTab'
@@ -18,7 +19,7 @@ const EMPTY: AgentInput = {
   button_color: '#0c5f4c',
 }
 const FIELDS = Object.keys(EMPTY) as (keyof AgentInput)[]
-const TABS = { setup: 'Setup', knowledge: 'Knowledge', website: 'Website' }
+const TABS = { setup: 'Setup', knowledge: 'Knowledge', website: 'Website', calls: 'Calls' }
 type Tab = keyof typeof TABS
 
 const EXAMPLE = `You answer calls for Rosewood Bakery in Pune.
@@ -126,7 +127,7 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
         <h1>{id ? saved.name : 'New agent'}</h1>
         <span className="soft" role="status">{status}</span>
         {!!saved.websites.length && <span className="live soft">On {saved.websites[0]}</span>}
-        {(tab !== 'knowledge' || changed) && (
+        {((tab !== 'knowledge' && tab !== 'calls') || changed) && (
           <button className="btn" form="agent" disabled={busy || (!!id && !changed)}>{id ? 'Save changes' : 'Create agent'}</button>
         )}
       </div>
@@ -139,7 +140,8 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
       )}
       {error && <p className="error" role="alert">{error}</p>}
 
-      <div className="columns">
+      {id && tab === 'calls' && <CallTable agent={id} />}
+      <div className="columns" hidden={tab === 'calls'}>
         <form id="agent" onSubmit={save} hidden={tab === 'knowledge'}>
           <fieldset disabled={busy}>
             {tab === 'website' && id ? (
@@ -191,7 +193,7 @@ export default function AgentEditor({ id, onCall }: { id?: string; onCall: () =>
 
       <dialog ref={confirmDelete} aria-labelledby="delete-title">
         <h2 id="delete-title">Delete {saved.name}?</h2>
-        <p>Its instructions and knowledge will be gone for good{saved.websites.length ? ', and its button will stop working on your website' : ''}.</p>
+        <p>Its instructions, knowledge and past calls will be gone for good{saved.websites.length ? ', and its button will stop working on your website' : ''}.</p>
         <div>
           <button className="btn quiet" autoFocus onClick={() => confirmDelete.current?.close()}>Keep it</button>
           <button className="btn end" onClick={remove}>Delete agent</button>

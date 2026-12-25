@@ -113,21 +113,23 @@ progress::-moz-progress-bar { background: var(--pine); }
 .crumb { display: inline-block; margin-bottom: 10px; color: var(--soft); text-decoration: none; }
 .crumb:hover { text-decoration: underline; }
 
-.agents { width: 100%; margin-top: 32px; border-collapse: collapse; }
-.agents th { padding: 0 16px 10px 0; color: var(--soft); font-size: 13.5px; font-weight: 500; text-align: left; }
-.agents td { padding: 16px 16px 16px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.agents tr { position: relative; }
-.agents tbody tr:last-child td { border-bottom: 1px solid var(--line); }
-.agents tbody tr:hover td { background: var(--wash); }
-.agents :is(td, th):first-child { padding-left: 12px; }
-.agents :is(td, th):last-child { padding-right: 12px; text-align: right; }
-.agents a { font-weight: 600; text-decoration: none; }
-.agents a::after { content: ''; position: absolute; inset: 0; } /* the whole row opens the agent */
-.agents a:focus-visible { outline: none; }
-.agents a:focus-visible::after { outline: 2px solid var(--pine); outline-offset: -2px; }
-.agents small { display: block; }
-.says { max-width: 340px; color: var(--soft); }
-.says span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list { width: 100%; margin-top: 32px; border-collapse: collapse; }
+.list th { padding: 0 16px 10px 0; color: var(--soft); font-size: 13.5px; font-weight: 500; text-align: left; }
+.list td { padding: 16px 16px 16px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.list tr { position: relative; }
+.list tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+.list tbody tr:hover td { background: var(--wash); }
+.list :is(td, th):first-child { padding-left: 12px; }
+.list :is(td, th):last-child { padding-right: 12px; text-align: right; }
+.list a { font-weight: 600; text-decoration: none; }
+.list a::after { content: ''; position: absolute; inset: 0; } /* the whole row is the link */
+.list a:focus-visible { outline: none; }
+.list a:focus-visible::after { outline: 2px solid var(--pine); outline-offset: -2px; }
+.list small { display: block; }
+.list .sound { width: 34%; }
+.list.calls :is(td, th):nth-child(4) { text-align: right; }
+.filter { width: auto; max-width: 100%; }
+.spaced { margin-top: 20px; }
 .live { display: inline-flex; align-items: center; gap: 8px; }
 .live::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #2c9c78; }
 .live.off { color: var(--soft); }
@@ -172,6 +174,21 @@ dialog::backdrop { background: rgb(20 33 29 / 0.45); }
 dialog h2 { margin-bottom: 8px; font-size: 20px; overflow-wrap: anywhere; }
 dialog div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
 
+.replay { position: relative; margin-top: 28px; }
+.replay input { position: absolute; inset: 0; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.replay:has(:focus-visible) { border-radius: 4px; outline: 2px solid var(--pine); outline-offset: 6px; }
+.times { display: flex; justify-content: space-between; padding-top: 10px; color: var(--soft); font-size: 13.5px; }
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 56px; margin-top: 28px; }
+.script li { display: grid; grid-template-columns: 52px 84px minmax(0, 1fr); gap: 12px; padding: 11px 10px; border-radius: 8px; overflow-wrap: anywhere; }
+.script b { color: var(--pine); font-weight: 600; }
+.script .caller b { color: #96590c; }
+.script [aria-current] { background: #e3f0ec; }
+.script .caller[aria-current] { background: #fcefdc; }
+dl { margin: 0 0 14px; border-top: 1px solid var(--line); }
+dl div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+dt { color: var(--soft); }
+dd { margin: 0; font-weight: 550; }
+
 .preview { position: sticky; top: 32px; height: 520px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
 .preview p { overflow: hidden; margin-bottom: 40px; padding: 9px 16px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 13.5px; text-overflow: ellipsis; }
 .preview h2 { margin: 0 24px 20px; font-size: 30px; overflow-wrap: anywhere; }
@@ -213,6 +230,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24
   .hero { display: block; }
   .hero > div { max-width: 440px; margin-top: 28px; }
   .columns { grid-template-columns: minmax(0, 1fr); }
+  .detail { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .beside, .preview { position: relative; top: 0; }
   .panel { height: 520px; }
 }
@@ -231,17 +249,20 @@ dialog div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24
   .app > main { padding: 24px 20px 48px; }
   .rail { position: static; flex-direction: row; align-items: center; gap: 12px; height: auto; padding: 10px 20px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { margin-right: auto; padding: 0; }
-  .rail nav, .person b, .person i, .person img { display: none; }
-  .usage { margin: 0; padding: 0; }
-  .usage progress { display: none; }
+  .rail nav { display: flex; gap: 4px; }
+  .rail nav svg, .usage, .person b, .person i, .person img { display: none; }
   .person { padding: 0; border: 0; }
   .pair { grid-template-columns: minmax(0, 1fr); }
   .sources li:not(:has(.draft)) { flex-wrap: wrap; }
   .sources li > div { flex-basis: 100%; padding: 0; }
   .knowledge > .add { flex-wrap: wrap; }
-  .agents thead, .agents .says { display: none; }
-  .agents tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px 0; border-top: 1px solid var(--line); }
-  .agents td, .agents tbody tr:last-child td { padding: 0 !important; border: 0; }
-  .agents td:nth-child(1) { grid-column: 1 / -1; }
+  .list thead, .agents td:nth-child(2), .calls td:nth-child(5) { display: none; }
+  .list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px 0; border-top: 1px solid var(--line); }
+  .list td, .list tbody tr:last-child td { padding: 0 !important; border: 0; }
+  .list tbody tr:hover td { background: none; }
+  .calls td:nth-child(2) { grid-row: 2; }
+  .list .sound { grid-column: 1 / -1; order: 1; width: auto; }
   .agents td:last-child::after { content: ' this week'; }
+  .script li { grid-template-columns: 40px minmax(0, 1fr); gap: 0 8px; padding-inline: 8px; }
+  .script p { grid-column: 2; }
 }
